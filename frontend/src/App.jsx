@@ -10,6 +10,8 @@ import ProductDetail from './pages/ProductDetail';
 import Collections from './pages/Collections';
 import About from './pages/About';
 import Contact from './pages/Contact';
+import Checkout from './pages/Checkout';
+import Policy from './pages/Policy';
 import AdminLogin from './pages/admin/AdminLogin';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminProducts from './pages/admin/AdminProducts';
@@ -22,6 +24,8 @@ import AdminSettings from './pages/admin/AdminSettings';
 import AdminHomeContent from './pages/admin/AdminHomeContent';
 import AdminAboutContent from './pages/admin/AdminAboutContent';
 import AdminContactContent from './pages/admin/AdminContactContent';
+import AdminMessages from './pages/admin/AdminMessages';
+import AdminPayment from './pages/admin/AdminPayment';
 import AdminLayout from './pages/admin/AdminLayout';
 import { AdminProvider } from './context/AdminContext';
 import { UserProvider } from './context/UserContext';
@@ -51,6 +55,9 @@ export default function App() {
           <Route path="/bo-suu-tap/:slug" element={<Collections />} />
           <Route path="/ve-chung-toi" element={<About />} />
           <Route path="/lien-he" element={<Contact />} />
+          <Route path="/thanh-toan" element={<Checkout />} />
+          <Route path="/chinh-sach-doi-tra" element={<Policy kind="returns" />} />
+          <Route path="/huong-dan-su-dung" element={<Policy kind="guide" />} />
           <Route path="/admin" element={<AdminLogin />} />
           <Route path="/admin/dashboard" element={<AdminLayout><AdminDashboard /></AdminLayout>} />
           <Route path="/admin/products" element={<AdminLayout><AdminProducts /></AdminLayout>} />
@@ -63,6 +70,8 @@ export default function App() {
           <Route path="/admin/content/home" element={<AdminLayout><AdminHomeContent /></AdminLayout>} />
           <Route path="/admin/content/about" element={<AdminLayout><AdminAboutContent /></AdminLayout>} />
           <Route path="/admin/content/contact" element={<AdminLayout><AdminContactContent /></AdminLayout>} />
+          <Route path="/admin/messages" element={<AdminLayout><AdminMessages /></AdminLayout>} />
+          <Route path="/admin/payment" element={<AdminLayout><AdminPayment /></AdminLayout>} />
           <Route path="/admin/kiotviet" element={<AdminLayout><AdminKiotViet /></AdminLayout>} />
           <Route path="*" element={<Home />} />
         </Routes>

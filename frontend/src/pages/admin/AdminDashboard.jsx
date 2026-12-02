@@ -18,7 +18,7 @@ export default function AdminDashboard() {
     { label: 'Chờ Xử Lý', value: stats.pendingOrders, href: '/admin/orders?status=pending', color: 'bg-warm-gray' },
     { label: 'Doanh Thu', value: fmt(stats.totalRevenue), href: '/admin/orders', color: 'bg-black' },
     { label: 'Đăng Ký Email', value: stats.newSubscribers, href: '#', color: 'bg-charcoal' },
-    { label: 'Tin Nhắn Mới', value: stats.newMessages, href: '#', color: 'bg-warm-gray' },
+    { label: 'Tin Nhắn Chưa Đọc', value: stats.newMessages, href: '/admin/messages', color: 'bg-warm-gray' },
   ] : [];
 
   return (

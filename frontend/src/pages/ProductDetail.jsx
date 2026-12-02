@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 import ProductCard from '../components/ProductCard';
 
 const fmt = (n) => new Intl.NumberFormat('vi-VN').format(n) + '₫';
@@ -10,6 +11,7 @@ export default function ProductDetail() {
   const { slug } = useParams();
   const { addToCart, wishlist, toggleWishlist } = useCart();
   const { t, lang } = useLanguage();
+  const { settings } = useSiteSettings();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState(0);
@@ -32,7 +34,8 @@ export default function ProductDetail() {
     if (!selectedSize) { setSizeError(true); hasError = true; } else setSizeError(false);
     if (!selectedColor) { setColorError(true); hasError = true; } else setColorError(false);
     if (hasError) return;
-    addToCart(data, selectedSize, selectedColor, qty);
+    if (sizeStatus[selectedSize] === 'soldout') { setSizeError(true); return; }
+    addToCart(data, selectedSize, selectedColor, qty, sizeStatus[selectedSize] === 'preorder');
     setAddMsg(t('detail.addedToCart'));
     setTimeout(() => setAddMsg(''), 3000);
   };
@@ -60,6 +63,8 @@ export default function ProductDetail() {
   }
 
   const isWished = wishlist.includes(data.id);
+  const sizeStatus = data.size_status || {};
+  const preorderNote = settings.payment.preorder_note || t('detail.preorderNote');
   const images = data.images?.length ? data.images : ['https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=700&h=900&fit=crop'];
 
   const TABS = [
@@ -122,7 +127,6 @@ export default function ProductDetail() {
                 <span className="text-[10px] tracking-[0.2em] uppercase font-inter text-warm-gray">{data.collection_name}</span></>
               )}
               {data.is_new === 1 && <span className="text-[9px] tracking-[0.15em] uppercase font-inter bg-black text-white px-2 py-0.5">{t('detail.new')}</span>}
-              {data.is_bridal === 1 && <span className="text-[9px] tracking-[0.15em] uppercase font-inter border border-black px-2 py-0.5">{t('detail.bridal')}</span>}
             </div>
 
             <h1 className="font-cormorant text-4xl md:text-5xl font-light leading-tight">{data.name}</h1>
@@ -157,13 +161,34 @@ export default function ProductDetail() {
                 {sizeError && <span className="text-red-500 text-xs font-inter">{t('detail.selectSize')}</span>}
               </div>
               <div className="flex flex-wrap gap-2">
-                {data.sizes?.map(s => (
-                  <button key={s} onClick={() => { setSelectedSize(s); setSizeError(false); }}
-                    className={`w-12 h-10 text-xs font-inter border transition-all duration-200 ${selectedSize === s ? 'bg-black text-white border-black' : 'border-gray-200 hover:border-black'}`}>
-                    {s}
-                  </button>
-                ))}
+                {data.sizes?.map(s => {
+                  const st = sizeStatus[s];
+                  if (st === 'soldout') {
+                    // Hết size: gạch chéo, không chọn được
+                    return (
+                      <button key={s} type="button" disabled title={t('detail.sizeSoldOut')} aria-label={`${s} — ${t('detail.sizeSoldOut')}`}
+                        className="size-soldout relative w-12 h-10 text-xs font-inter border border-gray-200 text-gray-300 cursor-not-allowed">
+                        {s}
+                      </button>
+                    );
+                  }
+                  return (
+                    <button key={s} type="button" onClick={() => { setSelectedSize(s); setSizeError(false); }}
+                      title={st === 'preorder' ? preorderNote : undefined}
+                      className={`relative min-w-[3rem] h-10 px-3 text-xs font-inter border transition-all duration-200 ${selectedSize === s ? 'bg-black text-white border-black' : 'border-gray-200 hover:border-black'}`}>
+                      {s}
+                      {st === 'preorder' && (
+                        <span className={`absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap px-1 text-[8px] leading-[14px] tracking-[0.08em] uppercase border ${selectedSize === s ? 'bg-white text-black border-black' : 'bg-white text-warm-gray border-gray-200'}`}>
+                          {t('detail.preorder')}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
+              {selectedSize && sizeStatus[selectedSize] === 'preorder' && (
+                <p className="mt-3 text-xs font-inter text-black">{preorderNote}</p>
+              )}
             </div>
 
             {/* Add to cart */}
@@ -185,7 +210,6 @@ export default function ProductDetail() {
                     </svg>
                   </button>
                 </div>
-                <p className="text-xs text-warm-gray font-inter">{t('detail.freeShipping')}</p>
               </div>
             ) : (
               <div className="py-4 border border-gray-200 text-center">

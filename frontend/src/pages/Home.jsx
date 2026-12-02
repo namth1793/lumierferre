@@ -5,64 +5,58 @@ import { useLanguage } from '../context/LanguageContext';
 import { useSiteSettings } from '../context/SiteSettingsContext';
 import { useCatalog } from '../context/CatalogContext';
 
-const DEFAULT_HERO_SLIDES = [
-  {
-    image: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=1920&h=1080&fit=crop&q=90',
-    label: 'BỘ SƯU TẬP XUÂN HÈ 2026', title: 'Rêverie', subtitle: 'Những giấc mơ lãng mạn qua từng đường nét tinh tế',
-    cta_text: 'Khám Phá Rêverie', cta_href: '/bo-suu-tap/reverie-ss26',
-  },
-  {
-    image: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=1920&h=1080&fit=crop&q=90',
-    label: 'BỘ SƯU TẬP THU ĐÔNG 2026', title: 'La Pureza', subtitle: 'Sự tinh khiết thuần túy trong từng thớ vải cao cấp',
-    cta_text: 'Mua Sắm Ngay', cta_href: '/bo-suu-tap/la-pureza-fw25',
-  },
-];
-
 export default function Home() {
   const { t, lang } = useLanguage();
-  const { settings } = useSiteSettings();
+  const { settings, loaded } = useSiteSettings();
   const home = settings.home;
   const [products, setProducts] = useState([]);
   const { collections } = useCatalog();
   const [currentSlide, setCurrentSlide] = useState(0);
   const timerRef = useRef(null);
 
-  const HERO_SLIDES = home.hero_slides?.length ? home.hero_slides : DEFAULT_HERO_SLIDES;
+  // Chỉ dùng ảnh bìa admin đã đặt — không có ảnh mẫu dự phòng, để khách không thấy ảnh cũ lóe lên trước
+  const HERO_SLIDES = (home.hero_slides || []).filter(s => s?.image);
+  const slideCount = HERO_SLIDES.length;
 
   useEffect(() => {
     fetch(`/api/products?featured=true&limit=8&lang=${lang}`)
       .then(r => r.json()).then(data => setProducts(data.products || [])).catch(() => {});
   }, [lang]);
 
-  useEffect(() => {
-    timerRef.current = setInterval(() => setCurrentSlide(s => (s + 1) % HERO_SLIDES.length), 5000);
-    return () => clearInterval(timerRef.current);
-  }, []);
-
-  const goToSlide = (i) => {
+  const startTimer = () => {
     clearInterval(timerRef.current);
-    setCurrentSlide(i);
-    timerRef.current = setInterval(() => setCurrentSlide(s => (s + 1) % HERO_SLIDES.length), 5000);
+    if (slideCount > 1) timerRef.current = setInterval(() => setCurrentSlide(s => (s + 1) % slideCount), 5000);
   };
 
-  const slide = HERO_SLIDES[currentSlide];
+  useEffect(() => {
+    setCurrentSlide(s => (s < slideCount ? s : 0));
+    startTimer();
+    return () => clearInterval(timerRef.current);
+  }, [slideCount]);
+
+  const goToSlide = (i) => { setCurrentSlide(i); startTimer(); };
+
+  const slide = HERO_SLIDES[currentSlide] || HERO_SLIDES[0];
 
   return (
     <div>
       {/* ── HERO ── */}
-      <section className="relative h-screen overflow-hidden">
+      <section className="relative h-screen overflow-hidden bg-neutral-900">
         {HERO_SLIDES.map((s, i) => (
           <div key={i} className={`absolute inset-0 transition-opacity duration-1000 ${i === currentSlide ? 'opacity-100' : 'opacity-0'}`}>
-            <img src={s.image} alt={s.title} className="w-full h-full object-cover" />
+            <img src={s.image} alt={s.title} className="w-full h-full object-cover" fetchpriority={i === 0 ? 'high' : 'auto'} />
           </div>
         ))}
         <div className="absolute inset-0 bg-black/30" />
+        {loaded && slide && (
         <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-center px-6">
           <p className="text-[10px] tracking-[0.4em] uppercase font-inter mb-5 opacity-90">{slide.label}</p>
           <h1 className="font-cormorant text-6xl md:text-8xl lg:text-9xl font-light leading-[1.15] tracking-[0.08em] hero-text-shadow mb-4">{slide.title}</h1>
           <p className="font-cormorant text-lg md:text-xl italic font-light opacity-90 mb-10 max-w-md">{slide.subtitle}</p>
-          <Link to={slide.cta_href || '/san-pham'} className="btn-outline-white">{slide.cta_text}</Link>
+          {slide.cta_text && <Link to={slide.cta_href || '/san-pham'} className="btn-outline-white">{slide.cta_text}</Link>}
         </div>
+        )}
+        {slideCount > 1 && (
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex gap-2">
           {HERO_SLIDES.map((_, i) => (
             <button key={i} onClick={() => goToSlide(i)}
@@ -70,6 +64,7 @@ export default function Home() {
               aria-label={`Slide ${i + 1}`} />
           ))}
         </div>
+        )}
         <div className="absolute bottom-8 right-8 flex flex-col items-center gap-2 text-white">
           <span className="text-[9px] tracking-[0.25em] uppercase font-inter rotate-90 origin-center">{t('home.scroll')}</span>
         </div>
@@ -146,39 +141,16 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── OCCASION ICONS ── */}
-      <section className="py-20 px-6 max-w-[1440px] mx-auto">
-        <div className="text-center mb-12">
-          <p className="text-[10px] tracking-[0.3em] uppercase font-inter text-warm-gray mb-3">{t('home.occasionFor')}</p>
-          <h2 className="section-title">{t('home.occasionTitle')}</h2>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {[
-            { labelKey: 'home.evening', img: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400&h=500&fit=crop', href: '/san-pham?category=vay-dam' },
-            { labelKey: 'home.aoDai', img: 'https://images.unsplash.com/photo-1583744946564-b52ac1c389c8?w=400&h=500&fit=crop', href: '/san-pham?category=ao-dai' },
-            { labelKey: 'home.elegant', img: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=400&h=500&fit=crop', href: '/san-pham' },
-          ].map(oc => (
-            <Link key={oc.labelKey} to={oc.href} className="group relative overflow-hidden block">
-              <div className="aspect-[3/4] overflow-hidden">
-                <img src={oc.img} alt={t(oc.labelKey)} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
-              </div>
-              <div className="absolute inset-0 bg-black/10 group-hover:bg-black/25 transition-colors duration-300" />
-              <div className="absolute bottom-5 left-0 right-0 text-center">
-                <span className="font-cormorant text-xl text-white font-light tracking-[0.1em] uppercase">{t(oc.labelKey)}</span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* ── QUOTE ── */}
-      <section className="py-24 bg-black text-white text-center px-6">
-        <p className="text-[10px] tracking-[0.3em] uppercase font-inter text-white/50 mb-8">{home.quote_label}</p>
-        <blockquote className="font-cormorant text-3xl md:text-5xl font-light italic leading-relaxed max-w-3xl mx-auto">
-          {home.quote_text}
-        </blockquote>
-        <p className="mt-8 text-[10px] tracking-[0.25em] uppercase font-inter text-white/50">— {settings.general.site_name}</p>
-      </section>
+      {/* ── QUOTE ── (admin để trống câu châm ngôn thì ẩn cả khối) */}
+      {home.quote_text && (
+        <section className="py-24 bg-black text-white text-center px-6">
+          {home.quote_label && <p className="text-[10px] tracking-[0.3em] uppercase font-inter text-white/50 mb-8">{home.quote_label}</p>}
+          <blockquote className="font-cormorant text-3xl md:text-5xl font-light italic leading-relaxed max-w-3xl mx-auto">
+            {home.quote_text}
+          </blockquote>
+          <p className="mt-8 text-[10px] tracking-[0.25em] uppercase font-inter text-white/50">— {settings.general.site_name}</p>
+        </section>
+      )}
     </div>
   );
 }

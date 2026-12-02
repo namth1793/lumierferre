@@ -29,12 +29,11 @@ export default function Navbar() {
     {
       labelKey: 'nav.newArrivals',
       children: [
-        ...collections.map(c => ({ key: `new-${c.id}`, label: c.season || c.name, href: `/bo-suu-tap/${c.slug}` })),
+        ...collections.map(c => ({ key: `new-${c.id}`, label: c.name, href: `/bo-suu-tap/${c.slug}` })),
         { labelKey: 'nav.viewAllNew', href: '/san-pham?is_new=true' },
       ],
     },
     { labelKey: 'nav.favorites', href: '/san-pham?featured=true' },
-    { labelKey: 'nav.elegant', href: '/san-pham?category=ao-dai' },
     {
       labelKey: 'nav.categories',
       children: categories.map(c => ({ key: `cat-${c.id}`, label: c.name, href: `/san-pham?category=${c.slug}` })),
@@ -43,8 +42,9 @@ export default function Navbar() {
       labelKey: 'nav.collections',
       children: collectionLinks,
     },
-    { labelKey: 'nav.occasion', href: '/san-pham?featured=true' },
   ];
+  // Menu trái: Mới ra, Được yêu thích — menu phải: Danh mục, Bộ sưu tập
+  const LEFT_COUNT = 2;
 
   useEffect(() => { setMobileOpen(false); setActiveDropdown(null); setUserMenuOpen(false); }, [location]);
 
@@ -100,7 +100,7 @@ export default function Navbar() {
         <nav className="max-w-[1440px] mx-auto px-4 sm:px-6 flex xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 2xl:gap-8 h-16">
           {/* Left nav */}
           <div className="hidden xl:flex items-center gap-4 2xl:gap-7 min-w-0">
-            {NAV_ITEMS.slice(0, 3).map((item) => (
+            {NAV_ITEMS.slice(0, LEFT_COUNT).map((item) => (
               <div key={item.labelKey} className="relative" onMouseEnter={() => setActiveDropdown(item.labelKey)}>
                 {item.href ? (
                   <Link to={item.href} className="nav-link">{t(item.labelKey)}</Link>
@@ -120,7 +120,7 @@ export default function Navbar() {
 
           {/* Right nav */}
           <div className="hidden xl:flex items-center gap-4 2xl:gap-7 justify-end min-w-0">
-            {NAV_ITEMS.slice(3).map((item) => (
+            {NAV_ITEMS.slice(LEFT_COUNT).map((item) => (
               <div key={item.labelKey} className="relative" onMouseEnter={() => setActiveDropdown(item.labelKey)}>
                 {item.href ? (
                   <Link to={item.href} className="nav-link">{t(item.labelKey)}</Link>
@@ -155,7 +155,7 @@ export default function Navbar() {
                     </div>
                   </button>
                 ) : (
-                  <button onClick={openAuthDrawer} className="hover:opacity-50 transition-opacity" aria-label="Đăng nhập">
+                  <button onClick={openAuthDrawer} className="hover:opacity-50 transition-opacity" aria-label={t('nav.login')}>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                       <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
                     </svg>
@@ -165,9 +165,9 @@ export default function Navbar() {
                   <div className="absolute right-0 top-full mt-2 bg-white border border-gray-100 shadow-lg py-3 px-1 min-w-[180px] z-50">
                     <p className="px-4 pb-2 text-[10px] tracking-[0.1em] uppercase text-warm-gray font-inter border-b border-gray-50">{user.name}</p>
                     <button onClick={() => { openAuthDrawer(); setUserMenuOpen(false); }}
-                      className="w-full text-left px-4 py-2 text-xs tracking-[0.08em] font-inter hover:opacity-50 transition-opacity">Tài khoản</button>
+                      className="w-full text-left px-4 py-2 text-xs tracking-[0.08em] font-inter hover:opacity-50 transition-opacity">{t('nav.account')}</button>
                     <button onClick={() => { logout(); setUserMenuOpen(false); }}
-                      className="w-full text-left px-4 py-2 text-xs tracking-[0.08em] font-inter hover:opacity-50 transition-opacity text-red-500">Đăng xuất</button>
+                      className="w-full text-left px-4 py-2 text-xs tracking-[0.08em] font-inter hover:opacity-50 transition-opacity text-red-500">{t('nav.logout')}</button>
                   </div>
                 )}
               </div>

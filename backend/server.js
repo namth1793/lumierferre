@@ -25,6 +25,7 @@ if (process.env.RAILWAY_ENVIRONMENT && !process.env.RAILWAY_VOLUME_MOUNT_PATH) {
   console.warn('⚠ Railway chưa gắn Volume → mọi dữ liệu admin sẽ MẤT sau mỗi lần deploy lại!');
 }
 
+app.set('trust proxy', 1); // Railway/Netlify đứng trước → req.ip là IP thật của khách
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
@@ -174,6 +175,10 @@ ensureColumn('orders', 'kiotviet_order_id', 'INTEGER');
 ensureColumn('orders', 'kiotviet_order_code', 'TEXT');
 ensureColumn('orders', 'kiotviet_sync_status', "TEXT DEFAULT 'not_synced'");
 ensureColumn('orders', 'kiotviet_sync_error', 'TEXT');
+// Trạng thái từng size: { "M": "preorder", "XL": "soldout" } — size không có trong map = còn hàng
+ensureColumn('products', 'size_status', "TEXT DEFAULT '{}'");
+ensureColumn('orders', 'source', "TEXT DEFAULT 'admin'");
+ensureColumn('contacts', 'is_read', 'INTEGER DEFAULT 0');
 
 // Bản tiếng Anh do admin tự nhập (để trống → website EN hiển thị bản tiếng Việt)
 const EN_COLUMNS = {
@@ -413,7 +418,7 @@ const DEFAULT_SETTINGS = {
   general: {
     site_name: 'LUMIE FERRE',
     logo_url: '',
-    announcement_text: 'MIỄN PHÍ VẬN CHUYỂN CHO ĐƠN HÀNG TỪ 5.000.000₫',
+    announcement_text: '',
     footer_address_hn: '15 Tràng Tiền, Hoàn Kiếm, Hà Nội',
     footer_address_hcm: '367 Nguyễn Đình Chiểu, Phường Bàn Cờ, TP. Hồ Chí Minh',
     footer_phone: '+84 28 3829 5678',
@@ -471,6 +476,28 @@ const DEFAULT_SETTINGS = {
     bespoke_title: 'Đặt May Riêng',
     bespoke_desc: 'Chúng tôi cung cấp dịch vụ tư vấn và đặt may riêng cho những dịp đặc biệt. Đặt lịch hẹn với đội ngũ thiết kế của chúng tôi.',
   },
+  // Thanh toán: chỉ 1 phương thức — chuyển khoản 100% giá trị đơn
+  payment: {
+    bank_name: '',
+    bank_code: '',
+    account_number: '',
+    account_name: '',
+    instructions: 'Vui lòng chuyển khoản 100% giá trị đơn hàng với nội dung là mã đơn. Shop sẽ liên hệ xác nhận ngay khi nhận được thanh toán.',
+    instructions_en: 'Please transfer 100% of the order value using your order code as the transfer note. We will contact you to confirm as soon as payment is received.',
+    preorder_note: 'Pre-order: thời gian chờ 2–3 tuần',
+    preorder_note_en: 'Pre-order: please allow 2–3 weeks',
+  },
+  // Trang chính sách ở footer (admin tự soạn nội dung)
+  policies: {
+    returns_title: 'Chính sách đổi trả sản phẩm',
+    returns_title_en: 'Product Return Policy',
+    returns_body: 'Nội dung chính sách đổi trả đang được cập nhật. Vui lòng liên hệ shop để được hỗ trợ.',
+    returns_body_en: 'Our return policy is being updated. Please contact us for assistance.',
+    guide_title: 'Hướng dẫn sử dụng sản phẩm',
+    guide_title_en: 'Product Care Guide',
+    guide_body: 'Nội dung hướng dẫn sử dụng đang được cập nhật. Vui lòng liên hệ shop để được tư vấn.',
+    guide_body_en: 'Our product care guide is being updated. Please contact us for advice.',
+  },
 };
 
 const getSetting = db.prepare('SELECT value FROM site_settings WHERE key = ?');
@@ -513,6 +540,21 @@ const parseList = (v) => {
   try { return JSON.parse(v || '[]'); } catch { return []; }
 };
 const toList = (v) => Array.isArray(v) ? v : (v || '').split(',').map(s => s.trim()).filter(Boolean);
+const SIZE_STATES = ['preorder', 'soldout'];
+function parseSizeStatus(v) {
+  let obj = v;
+  if (typeof v === 'string') { try { obj = JSON.parse(v || '{}'); } catch { obj = {}; } }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+  return Object.fromEntries(Object.entries(obj).filter(([, st]) => SIZE_STATES.includes(st)));
+}
+// Chuẩn hóa 1 dòng sản phẩm trả về cho client
+const productOut = (p) => ({
+  ...p,
+  images: parseList(p.images),
+  sizes: parseList(p.sizes),
+  colors: parseList(p.colors),
+  size_status: parseSizeStatus(p.size_status),
+});
 
 // Bản EN: lấy trường *_en nếu admin đã nhập, chưa nhập thì giữ tiếng Việt
 function pickEn(row, cols) {
@@ -639,12 +681,7 @@ app.get('/api/products', (req, res) => {
   q += ' LIMIT ? OFFSET ?';
   params.push(parseInt(limit), offset);
 
-  const rows = db.prepare(q).all(...params).map(p => ({
-    ...p,
-    images: JSON.parse(p.images || '[]'),
-    sizes: JSON.parse(p.sizes || '[]'),
-    colors: JSON.parse(p.colors || '[]'),
-  }));
+  const rows = db.prepare(q).all(...params).map(productOut);
 
   res.json({ products: wantsEn(req) ? rows.map(localizeProduct) : rows, total, page: parseInt(page), limit: parseInt(limit) });
 });
@@ -661,21 +698,13 @@ app.get('/api/products/:slug', (req, res) => {
 
   if (!p) return res.status(404).json({ error: 'Không tìm thấy sản phẩm' });
 
-  p.images = JSON.parse(p.images || '[]');
-  p.sizes = JSON.parse(p.sizes || '[]');
-  p.colors = JSON.parse(p.colors || '[]');
-
+  const product = productOut(p);
   const related = db.prepare(`
     SELECT * FROM products WHERE category_id = ? AND id != ? LIMIT 4
-  `).all(p.category_id, p.id).map(r => ({
-    ...r,
-    images: JSON.parse(r.images || '[]'),
-    sizes: JSON.parse(r.sizes || '[]'),
-    colors: JSON.parse(r.colors || '[]'),
-  }));
+  `).all(p.category_id, p.id).map(productOut);
 
-  if (wantsEn(req)) return res.json({ ...localizeProduct(p), related: related.map(localizeProduct) });
-  res.json({ ...p, related });
+  if (wantsEn(req)) return res.json({ ...localizeProduct(product), related: related.map(localizeProduct) });
+  res.json({ ...product, related });
 });
 
 app.post('/api/contacts', (req, res) => {
@@ -699,6 +728,80 @@ app.post('/api/subscribe', (req, res) => {
   } catch {
     res.status(409).json({ error: 'Email đã được đăng ký.' });
   }
+});
+
+// ── Đặt hàng từ website: chỉ chuyển khoản 100% ──────────────
+// Giá, tên, trạng thái size lấy lại từ DB — không tin dữ liệu giỏ hàng gửi lên
+const orderHits = new Map();
+function orderRateLimited(ip) {
+  const now = Date.now();
+  const hits = (orderHits.get(ip) || []).filter(t => now - t < 10 * 60 * 1000);
+  hits.push(now);
+  orderHits.set(ip, hits);
+  return hits.length > 10;
+}
+
+app.post('/api/orders', async (req, res) => {
+  if (orderRateLimited(req.ip)) return res.status(429).json({ error: 'Bạn đặt quá nhiều đơn trong thời gian ngắn. Vui lòng thử lại sau.' });
+  const clean = (v, max = 300) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const customer_name = clean(req.body.customer_name, 120);
+  const customer_phone = clean(req.body.customer_phone, 30);
+  const customer_email = clean(req.body.customer_email, 160);
+  const customer_address = clean(req.body.customer_address, 400);
+  const customerNote = clean(req.body.notes, 1000);
+  const rawItems = Array.isArray(req.body.items) ? req.body.items.slice(0, 50) : [];
+
+  if (!customer_name || !customer_phone || !customer_address) {
+    return res.status(400).json({ error: 'Vui lòng nhập họ tên, số điện thoại và địa chỉ nhận hàng.' });
+  }
+  if (!/^[0-9+\s().-]{8,20}$/.test(customer_phone)) return res.status(400).json({ error: 'Số điện thoại không hợp lệ.' });
+  if (customer_email && !/\S+@\S+\.\S+/.test(customer_email)) return res.status(400).json({ error: 'Email không hợp lệ.' });
+  if (!rawItems.length) return res.status(400).json({ error: 'Giỏ hàng đang trống.' });
+
+  const getProduct = db.prepare('SELECT * FROM products WHERE id = ?');
+  const items = [];
+  for (const it of rawItems) {
+    const p = getProduct.get(parseInt(it.product_id));
+    if (!p) return res.status(400).json({ error: 'Có sản phẩm trong giỏ không còn tồn tại. Vui lòng xóa và chọn lại.' });
+    const qty = Math.min(Math.max(parseInt(it.qty) || 1, 1), 20);
+    const size = clean(it.size, 20);
+    const color = clean(it.color, 60);
+    const sizes = parseList(p.sizes);
+    const status = parseSizeStatus(p.size_status);
+    if (p.is_soldout) return res.status(400).json({ error: `"${p.name}" đã hết hàng.` });
+    if (sizes.length && !sizes.includes(size)) return res.status(400).json({ error: `Size "${size}" của "${p.name}" không hợp lệ.` });
+    if (status[size] === 'soldout') return res.status(400).json({ error: `"${p.name}" đã hết size ${size}.` });
+    items.push({
+      product_id: p.id, name: p.name, slug: p.slug, price: p.price, qty, size, color,
+      preorder: status[size] === 'preorder',
+    });
+  }
+
+  const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
+  const preorderLines = items.filter(i => i.preorder).map(i => `${i.name} (size ${i.size})`);
+  const notes = [
+    customerNote && `Khách ghi chú: ${customerNote}`,
+    preorderLines.length && `PRE-ORDER (chờ 2–3 tuần): ${preorderLines.join(', ')}`,
+  ].filter(Boolean).join('\n');
+
+  const order_number = 'LF' + Date.now().toString().slice(-8) + Math.floor(Math.random() * 10);
+  let result;
+  try {
+    result = db.prepare(`INSERT INTO orders (order_number,customer_name,customer_email,customer_phone,
+      customer_address,items,subtotal,shipping,total,status,payment_method,payment_status,notes,source)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(order_number, customer_name, customer_email, customer_phone,
+      customer_address, JSON.stringify(items), subtotal, 0, subtotal, 'pending', 'bank_transfer', 'unpaid', notes, 'website');
+  } catch (e) { return res.status(500).json({ error: 'Không tạo được đơn hàng. Vui lòng thử lại.' }); }
+
+  if (kiotviet.isConfigured()) {
+    let kv;
+    try { kv = await pushOrderToKiotViet({ customer_name, customer_email, customer_phone, customer_address, items, notes }); }
+    catch (e) { kv = { status: 'error', error: e.message }; }
+    db.prepare('UPDATE orders SET kiotviet_order_id=?, kiotviet_order_code=?, kiotviet_sync_status=?, kiotviet_sync_error=? WHERE id=?')
+      .run(kv.kiotvietOrderId || null, kv.kiotvietOrderCode || null, kv.status, kv.error || null, result.lastInsertRowid);
+  }
+
+  res.json({ success: true, order_number, total: subtotal, items });
 });
 
 // ── Admin Auth ────────────────────────────────────────────
@@ -732,7 +835,7 @@ app.get('/api/admin/stats', requireAdmin, (_req, res) => {
   const totalRevenue = db.prepare("SELECT COALESCE(SUM(total),0) as n FROM orders WHERE payment_status='paid'").get().n;
   const pendingOrders = db.prepare("SELECT COUNT(*) as n FROM orders WHERE status='pending'").get().n;
   const newSubscribers = db.prepare('SELECT COUNT(*) as n FROM subscribers').get().n;
-  const newMessages = db.prepare('SELECT COUNT(*) as n FROM contacts').get().n;
+  const newMessages = db.prepare('SELECT COUNT(*) as n FROM contacts WHERE is_read = 0').get().n;
   res.json({ totalProducts, totalOrders, totalRevenue, pendingOrders, newSubscribers, newMessages });
 });
 
@@ -747,16 +850,14 @@ app.get('/api/admin/products', requireAdmin, (req, res) => {
   const total = db.prepare(`SELECT COUNT(*) as n FROM (${q})`).get(...params).n;
   const offset = (parseInt(page) - 1) * parseInt(limit);
   q += ' LIMIT ? OFFSET ?'; params.push(parseInt(limit), offset);
-  const rows = db.prepare(q).all(...params).map(p => ({
-    ...p, images: JSON.parse(p.images||'[]'), sizes: JSON.parse(p.sizes||'[]'), colors: JSON.parse(p.colors||'[]'),
-  }));
+  const rows = db.prepare(q).all(...params).map(productOut);
   res.json({ products: rows, total, page: parseInt(page) });
 });
 
 app.post('/api/admin/products', requireAdmin, (req, res) => {
   const { name, slug, price, original_price, category_id, collection_id, description, fabric, care,
     sizes, colors, images, is_featured, is_new, is_bridal, is_soldout,
-    name_en, description_en, fabric_en, care_en, colors_en } = req.body;
+    name_en, description_en, fabric_en, care_en, colors_en, size_status } = req.body;
   if (!name || !price) return res.status(400).json({ error: 'Thiếu thông tin bắt buộc.' });
   // Tên trùng (vd: cùng mẫu khác màu) → thêm hậu tố -1, -2... để slug không bị trùng
   const base_slug = slugify(slug || name) || 'san-pham';
@@ -766,15 +867,16 @@ app.post('/api/admin/products', requireAdmin, (req, res) => {
   try {
     const result = db.prepare(`INSERT INTO products (name,slug,price,original_price,category_id,collection_id,
       description,fabric,care,sizes,colors,images,is_featured,is_new,is_bridal,is_soldout,
-      name_en,description_en,fabric_en,care_en,colors_en)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      name_en,description_en,fabric_en,care_en,colors_en,size_status)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
       name, auto_slug, parseInt(price), original_price?parseInt(original_price):null,
       category_id||null, collection_id||null, description||'', fabric||'', care||'',
       JSON.stringify(Array.isArray(sizes)?sizes:(sizes||'').split(',').map(s=>s.trim()).filter(Boolean)||['XS','S','M','L','XL']),
       JSON.stringify(Array.isArray(colors)?colors:(colors||'').split(',').map(s=>s.trim()).filter(Boolean)||['Đen','Trắng','Kem']),
       JSON.stringify(Array.isArray(images)?images:(images||'').split(',').map(s=>s.trim()).filter(Boolean)||[]),
       is_featured?1:0, is_new?1:0, is_bridal?1:0, is_soldout?1:0,
-      name_en||'', description_en||'', fabric_en||'', care_en||'', JSON.stringify(toList(colors_en)));
+      name_en||'', description_en||'', fabric_en||'', care_en||'', JSON.stringify(toList(colors_en)),
+      JSON.stringify(parseSizeStatus(size_status)));
     res.json({ success: true, id: result.lastInsertRowid });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
@@ -782,24 +884,25 @@ app.post('/api/admin/products', requireAdmin, (req, res) => {
 app.get('/api/admin/products/:id', requireAdmin, (req, res) => {
   const p = db.prepare('SELECT * FROM products WHERE id = ?').get(req.params.id);
   if (!p) return res.status(404).json({ error: 'Không tìm thấy sản phẩm.' });
-  res.json({ ...p, images: JSON.parse(p.images||'[]'), sizes: JSON.parse(p.sizes||'[]'), colors: JSON.parse(p.colors||'[]'), colors_en: parseList(p.colors_en) });
+  res.json({ ...productOut(p), colors_en: parseList(p.colors_en) });
 });
 
 app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
   const { name, price, original_price, category_id, collection_id, description, fabric, care,
     sizes, colors, images, is_featured, is_new, is_bridal, is_soldout,
-    name_en, description_en, fabric_en, care_en, colors_en } = req.body;
+    name_en, description_en, fabric_en, care_en, colors_en, size_status } = req.body;
   try {
     db.prepare(`UPDATE products SET name=?,price=?,original_price=?,category_id=?,collection_id=?,
       description=?,fabric=?,care=?,sizes=?,colors=?,images=?,is_featured=?,is_new=?,is_bridal=?,is_soldout=?,
-      name_en=?,description_en=?,fabric_en=?,care_en=?,colors_en=?
+      name_en=?,description_en=?,fabric_en=?,care_en=?,colors_en=?,size_status=?
       WHERE id=?`).run(name, parseInt(price), original_price?parseInt(original_price):null,
       category_id||null, collection_id||null, description||'', fabric||'', care||'',
       JSON.stringify(Array.isArray(sizes)?sizes:(sizes||'').split(',').map(s=>s.trim()).filter(Boolean)),
       JSON.stringify(Array.isArray(colors)?colors:(colors||'').split(',').map(s=>s.trim()).filter(Boolean)),
       JSON.stringify(Array.isArray(images)?images:(images||'').split('\n').map(s=>s.trim()).filter(Boolean)),
       is_featured?1:0, is_new?1:0, is_bridal?1:0, is_soldout?1:0,
-      name_en||'', description_en||'', fabric_en||'', care_en||'', JSON.stringify(toList(colors_en)), req.params.id);
+      name_en||'', description_en||'', fabric_en||'', care_en||'', JSON.stringify(toList(colors_en)),
+      JSON.stringify(parseSizeStatus(size_status)), req.params.id);
     res.json({ success: true });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
@@ -918,7 +1021,17 @@ app.delete('/api/admin/orders/:id', requireAdmin, (req, res) => {
 });
 
 app.get('/api/admin/contacts', requireAdmin, (_req, res) => {
-  res.json(db.prepare('SELECT * FROM contacts ORDER BY created_at DESC LIMIT 100').all());
+  res.json(db.prepare('SELECT * FROM contacts ORDER BY created_at DESC, id DESC LIMIT 500').all());
+});
+
+app.put('/api/admin/contacts/:id', requireAdmin, (req, res) => {
+  db.prepare('UPDATE contacts SET is_read=? WHERE id=?').run(req.body.is_read ? 1 : 0, req.params.id);
+  res.json({ success: true });
+});
+
+app.delete('/api/admin/contacts/:id', requireAdmin, (req, res) => {
+  db.prepare('DELETE FROM contacts WHERE id=?').run(req.params.id);
+  res.json({ success: true });
 });
 
 app.get('/api/admin/subscribers', requireAdmin, (_req, res) => {

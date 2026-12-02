@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useSiteSettings } from '../context/SiteSettingsContext';
@@ -10,50 +9,10 @@ export default function Footer() {
   const { categories } = useCatalog();
   const g = settings.general;
   const FB_URL = g.facebook_url || 'https://www.facebook.com/';
-  const [email, setEmail] = useState('');
-  const [subStatus, setSubStatus] = useState('');
-
-  const handleSubscribe = async (e) => {
-    e.preventDefault();
-    try {
-      const res = await fetch('/api/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json();
-      if (res.ok) { setSubStatus('success'); setEmail(''); }
-      else setSubStatus(data.error || 'error');
-    } catch { setSubStatus('error'); }
-  };
 
   return (
-    <footer className="bg-black text-white pt-16 pb-8">
+    <footer className="bg-black text-white pt-20 pb-8">
       <div className="max-w-[1440px] mx-auto px-6">
-        {/* Newsletter */}
-        <div className="text-center mb-16 pb-16 border-b border-white/10">
-          <p className="text-[10px] tracking-[0.25em] uppercase font-inter text-white/60 mb-3">{t('footer.newsletter.label')}</p>
-          <h3 className="font-cormorant text-3xl md:text-4xl font-light tracking-[0.08em] uppercase mb-4">{t('footer.newsletter.title')}</h3>
-          <p className="text-sm text-white/60 font-inter mb-8 max-w-md mx-auto">{t('footer.newsletter.desc')}</p>
-          {subStatus === 'success' ? (
-            <p className="font-cormorant text-lg italic text-white/80">{t('footer.newsletter.thanks')}</p>
-          ) : (
-            <form onSubmit={handleSubscribe} className="flex max-w-md mx-auto">
-              <input
-                type="email" value={email} onChange={e => setEmail(e.target.value)}
-                placeholder={t('footer.newsletter.placeholder')} required
-                className="flex-1 bg-transparent border border-white/30 px-5 py-3 text-sm text-white placeholder-white/40 font-inter outline-none focus:border-white transition-colors"
-              />
-              <button type="submit" className="bg-white text-black px-8 py-3 text-xs tracking-[0.2em] uppercase font-inter hover:bg-white/90 transition-colors flex-shrink-0">
-                {t('footer.newsletter.btn')}
-              </button>
-            </form>
-          )}
-          {subStatus && subStatus !== 'success' && (
-            <p className="text-red-400 text-xs font-inter mt-2">{subStatus}</p>
-          )}
-        </div>
-
         {/* Links */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-10 mb-16">
           <div>
@@ -61,11 +20,8 @@ export default function Footer() {
             <ul className="space-y-3">
               {[
                 [t('footer.contact'), '/lien-he'],
-                [t('footer.tracking'), '/lien-he'],
-                [t('footer.payment'), '/lien-he'],
-                [t('footer.shipping'), '/lien-he'],
-                [t('footer.returns'), '/lien-he'],
-                [t('footer.privacy'), '/lien-he'],
+                [t('footer.returns'), '/chinh-sach-doi-tra'],
+                [t('footer.guide'), '/huong-dan-su-dung'],
               ].map(([label, href]) => (
                 <li key={label}>
                   <Link to={href} className="text-xs text-white/70 font-inter hover:text-white transition-colors tracking-wide">{label}</Link>
@@ -103,11 +59,8 @@ export default function Footer() {
           <div>
             <h4 className="text-[10px] tracking-[0.25em] uppercase font-inter text-white/60 mb-5">{t('footer.contactTitle')}</h4>
             <address className="not-italic space-y-3 text-xs text-white/70 font-inter leading-relaxed">
-              <p>{g.footer_address_hn}</p>
-              <p>{g.footer_address_hcm}</p>
-              <p>{g.footer_phone}</p>
-              <p>{g.footer_email}</p>
-              <p>{g.footer_hours}</p>
+              {[g.footer_address_hn, g.footer_address_hcm, g.footer_phone, g.footer_email, g.footer_hours]
+                .filter(Boolean).map((line, i) => <p key={i}>{line}</p>)}
             </address>
             <div className="flex gap-4 mt-5">
               <a href={FB_URL} target="_blank" rel="noopener noreferrer" className="text-[10px] tracking-[0.1em] uppercase font-inter text-white/50 hover:text-white transition-colors">F</a>
@@ -124,9 +77,6 @@ export default function Footer() {
             {t('footer.copyright', { year: new Date().getFullYear() })}
           </p>
           <div className="flex gap-3 items-center">
-            {['VISA', 'MC', 'MOMO', 'VNPAY'].map(p => (
-              <span key={p} className="border border-white/20 text-white/50 text-[9px] font-inter px-2 py-1 tracking-wider">{p}</span>
-            ))}
             <Link to="/admin" className="text-[9px] text-white/20 font-inter hover:text-white/50 transition-colors tracking-wider ml-2">Admin</Link>
           </div>
         </div>

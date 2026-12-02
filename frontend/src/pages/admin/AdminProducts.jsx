@@ -93,7 +93,7 @@ export default function AdminProducts() {
                     <div>
                       <p className="text-sm font-inter font-medium">
                         {(isEn && p.name_en) || p.name}
-                        {isEn && !p.name_en && <span className="ml-2 text-[9px] tracking-[0.1em] uppercase text-amber-600">chưa có EN</span>}
+                        {(!p.name_en || !p.description_en) && <span className="ml-2 text-[9px] tracking-[0.1em] uppercase text-amber-600">chưa đủ bản EN</span>}
                       </p>
                       <p className="text-[10px] text-warm-gray font-inter">{p.slug}</p>
                     </div>
@@ -105,7 +105,6 @@ export default function AdminProducts() {
                   <div className="flex flex-wrap gap-1">
                     {p.is_featured ? <span className="text-[9px] bg-black text-white px-1.5 py-0.5 tracking-wide">FEATURED</span> : null}
                     {p.is_new ? <span className="text-[9px] bg-gray-800 text-white px-1.5 py-0.5 tracking-wide">NEW</span> : null}
-                    {p.is_bridal ? <span className="text-[9px] border border-black px-1.5 py-0.5 tracking-wide">BRIDAL</span> : null}
                     {p.is_soldout ? <span className="text-[9px] bg-warm-gray text-white px-1.5 py-0.5 tracking-wide">SOLD OUT</span> : null}
                   </div>
                 </td>

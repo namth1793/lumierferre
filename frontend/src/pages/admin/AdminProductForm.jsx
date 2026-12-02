@@ -22,8 +22,9 @@ export default function AdminProductForm() {
     description: '', fabric: '', care: '',
     sizes: 'XS,S,M,L,XL', colors: 'Đen,Trắng,Kem',
     images: [],
-    is_featured: false, is_new: false, is_bridal: false, is_soldout: false,
+    is_featured: false, is_new: false, is_soldout: false,
     name_en: '', description_en: '', fabric_en: '', care_en: '', colors_en: '',
+    size_status: {},
   });
 
   useEffect(() => {
@@ -40,8 +41,8 @@ export default function AdminProductForm() {
           description: p.description || '', fabric: p.fabric || '', care: p.care || '',
           sizes: (p.sizes || []).join(','), colors: (p.colors || []).join(','),
           images: p.images || [],
-          is_featured: !!p.is_featured, is_new: !!p.is_new,
-          is_bridal: !!p.is_bridal, is_soldout: !!p.is_soldout,
+          is_featured: !!p.is_featured, is_new: !!p.is_new, is_soldout: !!p.is_soldout,
+          size_status: p.size_status || {},
           name_en: p.name_en || '', description_en: p.description_en || '', fabric_en: p.fabric_en || '',
           care_en: p.care_en || '', colors_en: (p.colors_en || []).join(','),
         });
@@ -69,6 +70,8 @@ export default function AdminProductForm() {
         colors: form.colors.split(',').map(s => s.trim()).filter(Boolean),
         colors_en: form.colors_en.split(',').map(s => s.trim()).filter(Boolean),
         images: form.images,
+        // Chỉ lưu trạng thái của các size còn trong danh sách
+        size_status: Object.fromEntries(sizeList.filter(s => form.size_status[s]).map(s => [s, form.size_status[s]])),
       };
       const url = isEdit ? `/api/admin/products/${id}` : '/api/admin/products';
       const method = isEdit ? 'PUT' : 'POST';
@@ -79,6 +82,13 @@ export default function AdminProductForm() {
     } catch { setError('Không thể kết nối máy chủ'); }
     finally { setSaving(false); }
   };
+
+  const sizeList = form.sizes.split(',').map(s => s.trim()).filter(Boolean);
+  const setSizeStatus = (size, st) => setForm(f => {
+    const next = { ...f.size_status };
+    if (st) next[size] = st; else delete next[size];
+    return { ...f, size_status: next };
+  });
 
   if (loading) return <div className="p-8 text-center font-inter text-sm text-warm-gray">Đang tải...</div>;
 
@@ -164,6 +174,30 @@ export default function AdminProductForm() {
               <ViHint text={form.colors} />
             </div>
           </div>
+          {sizeList.length > 0 && (
+            <div>
+              <label className={labelCls}>Tình trạng từng size</label>
+              <div className="border border-gray-100 divide-y divide-gray-100">
+                {sizeList.map(s => (
+                  <div key={s} className="flex items-center gap-4 px-4 py-2.5">
+                    <span className="w-12 text-sm font-inter font-medium">{s}</span>
+                    <div className="flex gap-1.5 flex-wrap">
+                      {[['', 'Còn hàng'], ['preorder', 'Pre-order (2–3 tuần)'], ['soldout', 'Hết size']].map(([val, label]) => {
+                        const active = (form.size_status[s] || '') === val;
+                        return (
+                          <button key={val} type="button" onClick={() => setSizeStatus(s, val)}
+                            className={`px-3 py-1.5 text-xs font-inter border transition-colors ${active ? 'bg-black text-white border-black' : 'border-gray-200 hover:border-black'}`}>
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-warm-gray font-inter mt-1.5">Hết size: hiện gạch chéo, khách không chọn được. Pre-order: khách vẫn đặt được, có ghi chú thời gian chờ.</p>
+            </div>
+          )}
           <ImageUploaderMulti
             label="Hình ảnh sản phẩm"
             value={form.images}
@@ -173,12 +207,11 @@ export default function AdminProductForm() {
 
         <div className="bg-white border border-gray-100 p-6">
           <h2 className="text-[10px] tracking-[0.25em] uppercase text-warm-gray mb-5">Hiển Thị</h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
             {[
               { name: 'is_featured', label: 'Nổi bật' },
               { name: 'is_new', label: 'Mới ra' },
-              { name: 'is_bridal', label: 'Bridal' },
-              { name: 'is_soldout', label: 'Hết hàng' },
+              { name: 'is_soldout', label: 'Hết hàng (cả sản phẩm)' },
             ].map(f => (
               <label key={f.name} className="flex items-center gap-3 cursor-pointer">
                 <input type="checkbox" name={f.name} checked={form[f.name]} onChange={handleChange}

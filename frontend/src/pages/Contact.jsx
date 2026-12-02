@@ -7,10 +7,10 @@ export default function Contact() {
   const { settings } = useSiteSettings();
   const FB_URL = settings.general.facebook_url || 'https://www.facebook.com/';
   const STORES = settings.contact.showrooms?.length ? settings.contact.showrooms : [
-    { city: 'Hà Nội', address: settings.general.footer_address_hn, phone: settings.general.footer_phone },
+    { city: '', address: settings.general.footer_address_hcm || settings.general.footer_address_hn, phone: settings.general.footer_phone },
   ];
   const SUBJECTS = [
-    t('contact.subj.styling'), t('contact.subj.bespoke'), t('contact.subj.bridal'),
+    t('contact.subj.styling'), t('contact.subj.bespoke'),
     t('contact.subj.shipping'), t('contact.subj.media'), t('contact.subj.other'),
   ];
 
@@ -32,7 +32,7 @@ export default function Contact() {
       const data = await res.json();
       if (res.ok) { setStatus('success'); setForm({ name: '', email: '', phone: '', subject: '', message: '' }); }
       else setStatus(data.error || 'error');
-    } catch { setStatus('Đã có lỗi xảy ra. Vui lòng thử lại.'); }
+    } catch { setStatus(t('contact.error')); }
     finally { setLoading(false); }
   };
 
@@ -112,21 +112,21 @@ export default function Contact() {
             <div>
               <p className="text-[10px] tracking-[0.25em] uppercase font-inter text-warm-gray mb-3">{t('contact.showroomsLabel')}</p>
               <h2 className="font-cormorant text-3xl font-light mb-8">{t('contact.visitTitle')}</h2>
-              <div className="flex gap-1 mb-6">
+              {(STORES.length > 1 || STORES[0].city) && <div className="flex gap-1 mb-6">
                 {STORES.map((s, i) => (
                   <button key={s.city} onClick={() => setActiveStore(i)}
                     className={`px-5 py-2.5 text-xs tracking-[0.15em] uppercase font-inter transition-colors ${activeStore === i ? 'bg-black text-white' : 'border border-gray-200 hover:border-black'}`}>
                     {s.city}
                   </button>
                 ))}
-              </div>
+              </div>}
               <div className="space-y-5">
                 {[
                   { icon: '📍', labelKey: 'contact.address', value: STORES[activeStore].address },
                   { icon: '📞', labelKey: 'contact.phoneLabel', value: STORES[activeStore].phone },
                   { icon: '🕐', labelKey: 'contact.hours', value: settings.general.footer_hours },
                   { icon: '✉️', labelKey: 'contact.emailLabel', value: settings.general.footer_email },
-                ].map(item => (
+                ].filter(item => item.value).map(item => (
                   <div key={item.labelKey} className="flex gap-4">
                     <span className="text-lg flex-shrink-0 mt-0.5">{item.icon}</span>
                     <div>

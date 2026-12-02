@@ -231,6 +231,23 @@ export default function AdminOrders() {
               {selected.customer_email && <div><p className="text-[10px] uppercase tracking-[0.15em] text-warm-gray">Email</p><p>{selected.customer_email}</p></div>}
               {selected.customer_address && <div><p className="text-[10px] uppercase tracking-[0.15em] text-warm-gray">Địa chỉ</p><p>{selected.customer_address}</p></div>}
               <div><p className="text-[10px] uppercase tracking-[0.15em] text-warm-gray">Tổng tiền</p><p className="font-medium text-lg">{fmt(selected.total)}</p></div>
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.15em] text-warm-gray">Thanh toán</p>
+                <p>{selected.payment_method === 'bank_transfer' ? 'Chuyển khoản' : selected.payment_method}{selected.source === 'website' ? ' · đặt trên website' : ''}</p>
+              </div>
+              {selected.items?.length > 0 && (
+                <div>
+                  <p className="text-[10px] uppercase tracking-[0.15em] text-warm-gray mb-1">Sản phẩm</p>
+                  <ul className="space-y-1.5">
+                    {selected.items.map((i, idx) => (
+                      <li key={idx} className="text-xs leading-snug">
+                        {i.name}{i.size ? ` · ${i.size}` : ''}{i.color ? ` · ${i.color}` : ''} × {i.qty}
+                        {i.preorder && <span className="ml-1.5 text-[9px] uppercase tracking-[0.1em] border border-black px-1">Pre-order</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
 
             <div className="space-y-3 border-t border-gray-100 pt-4">

@@ -17,7 +17,6 @@ export default function Products() {
   const collection = searchParams.get('collection') || '';
   const featured = searchParams.get('featured') || '';
   const is_new = searchParams.get('is_new') || '';
-  const bridal = searchParams.get('bridal') || '';
   const search = searchParams.get('search') || '';
   const sort = searchParams.get('sort') || 'featured';
   const page = parseInt(searchParams.get('page') || '1');
@@ -30,13 +29,12 @@ export default function Products() {
     if (collection) params.set('collection', collection);
     if (featured) params.set('featured', featured);
     if (is_new) params.set('is_new', is_new);
-    if (bridal) params.set('bridal', bridal);
     if (search) params.set('search', search);
     params.set('sort', sort); params.set('page', page); params.set('limit', LIMIT); params.set('lang', lang);
     fetch(`/api/products?${params}`)
       .then(r => r.json()).then(data => { setProducts(data.products || []); setTotal(data.total || 0); })
       .catch(() => {}).finally(() => setLoading(false));
-  }, [category, collection, featured, is_new, bridal, search, sort, page, lang]);
+  }, [category, collection, featured, is_new, search, sort, page, lang]);
 
   useEffect(() => { fetchProducts(); }, [fetchProducts]);
 
@@ -47,7 +45,7 @@ export default function Products() {
   };
 
   const clearFilters = () => setSearchParams({ sort });
-  const hasFilters = category || featured || is_new || bridal || search || collection;
+  const hasFilters = category || featured || is_new || search || collection;
 
   const sortOptions = [
     { value: 'featured', labelKey: 'products.featuredSort' },
@@ -58,10 +56,11 @@ export default function Products() {
   ];
 
   const pageTitle = search ? t('products.searchResults', { q: search })
-    : bridal ? t('products.bridalCollection')
     : is_new ? t('products.newArrivals')
     : featured ? t('products.favorites')
-    : categories.find(c => c.slug === category)?.name || t('products.allProducts');
+    : categories.find(c => c.slug === category)?.name
+    || collections.find(c => c.slug === collection)?.name
+    || t('products.allProducts');
 
   const totalPages = Math.ceil(total / LIMIT);
 

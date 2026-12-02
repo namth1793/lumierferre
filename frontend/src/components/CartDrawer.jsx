@@ -1,14 +1,17 @@
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 const fmt = (n) => new Intl.NumberFormat('vi-VN').format(n) + '₫';
 
 export default function CartDrawer() {
   const { cart, isOpen, setIsOpen, removeFromCart, updateQty, total, count } = useCart();
   const { t } = useLanguage();
+  const navigate = useNavigate();
 
   if (!isOpen) return null;
+
+  const goCheckout = () => { setIsOpen(false); navigate('/thanh-toan'); };
 
   return (
     <>
@@ -47,6 +50,9 @@ export default function CartDrawer() {
                     <p className="text-xs text-warm-gray font-inter mt-0.5">
                       {t('cart.size')}: {item.size} · {t('cart.color')}: {item.color}
                     </p>
+                    {item.preorder && (
+                      <span className="inline-block mt-1 text-[9px] tracking-[0.12em] uppercase font-inter border border-black px-1.5 py-0.5">{t('cart.preorder')}</span>
+                    )}
                     <p className="text-sm font-inter mt-1">{fmt(item.product.price)}</p>
                     <div className="flex items-center gap-3 mt-3">
                       <div className="flex items-center border border-gray-200">
@@ -72,7 +78,7 @@ export default function CartDrawer() {
               <span className="font-cormorant text-xl font-medium">{fmt(total)}</span>
             </div>
             <p className="text-xs text-warm-gray font-inter">{t('cart.shippingNote')}</p>
-            <button className="btn-dark w-full text-center">{t('cart.checkout')}</button>
+            <button onClick={goCheckout} className="btn-dark w-full text-center">{t('cart.checkout')}</button>
             <button onClick={() => setIsOpen(false)} className="btn-outline w-full text-center">{t('cart.continueShopping')}</button>
           </div>
         )}

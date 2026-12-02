@@ -27,14 +27,17 @@ export function CartProvider({ children }) {
     localStorage.setItem('lf_wishlist', JSON.stringify(wishlist));
   }, [wishlist]);
 
-  const addToCart = (product, size, color, qty = 1) => {
+  const addToCart = (product, size, color, qty = 1, preorder = false) => {
     const key = `${product.id}-${size}-${color}`;
+    // Chỉ giữ các trường cần hiển thị trong giỏ (bỏ related, mô tả...) cho localStorage gọn
+    const { id, slug, name, price, images } = product;
+    const slim = { id, slug, name, price, images: (images || []).slice(0, 1) };
     setCart(prev => {
       const existing = prev.find(i => i.key === key);
       if (existing) {
-        return prev.map(i => i.key === key ? { ...i, qty: i.qty + qty } : i);
+        return prev.map(i => i.key === key ? { ...i, product: slim, preorder, qty: i.qty + qty } : i);
       }
-      return [...prev, { key, product, size, color, qty }];
+      return [...prev, { key, product: slim, size, color, qty, preorder }];
     });
     setIsOpen(true);
   };

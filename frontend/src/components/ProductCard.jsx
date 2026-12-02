@@ -23,9 +23,6 @@ export default function ProductCard({ product }) {
           ) : product.is_new ? (
             <span className="bg-black text-white text-[9px] tracking-[0.15em] uppercase px-2 py-1 font-inter">{t('card.new')}</span>
           ) : null}
-          {product.is_bridal && (
-            <span className="bg-white text-black text-[9px] tracking-[0.15em] uppercase px-2 py-1 font-inter border border-black">{t('card.bridal')}</span>
-          )}
         </div>
 
         <button

@@ -9,9 +9,11 @@ const NAV = [
   { label: 'Danh Mục', href: '/admin/categories', icon: '▤' },
   { label: 'Bộ Sưu Tập', href: '/admin/collections', icon: '❖' },
   { label: 'Đơn Hàng', href: '/admin/orders', icon: '◇' },
+  { label: 'Tin Nhắn', href: '/admin/messages', icon: '✉' },
   { label: 'Trang Chủ', href: '/admin/content/home', icon: '⌂' },
   { label: 'Giới Thiệu', href: '/admin/content/about', icon: '☰' },
-  { label: 'Liên Hệ', href: '/admin/content/contact', icon: '✉' },
+  { label: 'Trang Liên Hệ', href: '/admin/content/contact', icon: '☏' },
+  { label: 'Thanh Toán & Chính Sách', href: '/admin/payment', icon: '₫' },
   { label: 'Cài Đặt Chung', href: '/admin/settings', icon: '⚙' },
   { label: 'KiotViet', href: '/admin/kiotviet', icon: '⇄' },
 ];
